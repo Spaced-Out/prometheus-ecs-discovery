@@ -1,0 +1,174 @@
+# =====================================================================
+# STRICT shared .dockerignore  (v1 - "hard rules first, fix what breaks")
+# Full impact analysis: dockerignore-impact-analysis.xlsx (shared with the team)
+#
+# HOW DOCKER APPLIES THIS FILE (important)
+#  * It must sit in the BUILD CONTEXT ROOT of each image (or be named
+#    <Dockerfile>.dockerignore next to the Dockerfile). Many repos here
+#    build from sub-folders; see sheet "Image Inventory" for the context
+#    of every Dockerfile.
+#  * Patterns WITHOUT a leading "**/" match only at the context root.
+#    "bin" ignores ./bin but NOT ./app/bin.
+#  * "#" starts a comment ONLY at the start of a line. A trailing
+#    "# comment" becomes part of the pattern and silently matches nothing.
+#    (The first draft had this bug on gradle.properties and !build/libs.)
+#  * A COPY/ADD whose source is fully ignored FAILS the build
+#    ("not found"). A partially ignored directory copies SILENTLY
+#    without the ignored files and fails later, at run time.
+#
+# Lines marked "RISK:" name the repos where the rule is known to break
+# something. Severity and evidence are in sheet "Findings".
+# =====================================================================
+
+# ---------- VCS & CI (never needed in an image) ----------
+.git
+.gitignore
+.gitattributes
+.gitmodules
+.github
+.gitlab-ci.yml
+# RISK: sense/Dockerfile.jenkins:13 COPYs .circleci/validate_docker_compose_tags.py
+.circleci
+.travis.yml
+Jenkinsfile
+.pre-commit-config.yaml
+
+# ---------- Secrets & local config (never bake into an image) ----------
+# RISK: ruba, wall-e commit a .env and COPY . it (runtime may read it)
+.env
+# RISK: automation-testing (.env.default), gigzio-web (.env.sample)
+.env.*
+!.env.example
+# RISK: images COPY local.crt / local.key / loggly.crt from the context root:
+#       webapp, arnie-engage, chatbot (nginx), messaging (nginx), loggly-docker
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.crt
+id_rsa*
+credentials*
+secrets/
+.aws
+.ssh
+# RISK (low): luna - Dockerfile sets the registry itself, but .npmrc is dropped
+.npmrc
+.pypirc
+.netrc
+# Effective now (the first draft's inline comment disabled it). No Dockerfile
+# repo has a root gradle.properties today; CodeArtifact token comes via ARG.
+gradle.properties
+# RISK: writebacks - run.sh defaults SO_SENSE_ENV=local -> application-local*.properties
+# RISK (low): checkr - application-localhost.yml (run.sh only uses stage/prod/dev)
+**/application-local*.yml
+**/application-local*.properties
+
+# ---------- Docker files themselves ----------
+# RISK: farsight/dockerfiles/bootstrap_mysqldumps_ecr COPYs Dockerfile_dumps
+Dockerfile*
+.dockerignore
+docker-compose*.yml
+builds.yml
+
+# ---------- IDE / OS / local tooling ----------
+.idea
+*.iml
+*.ipr
+*.iws
+.vscode
+.project
+.classpath
+.settings
+.DS_Store
+**/.DS_Store
+Thumbs.db
+*.swp
+**/*.swp
+*~
+.claude
+.codegraph
+
+# ---------- Java: build output & caches ----------
+# All Gradle/Maven services build the jar INSIDE the image, so build output is
+# not needed. (!build/libs from the first draft was dropped: it never worked and
+# no image copies a prebuilt jar.)
+build
+target
+out
+.gradle
+.mvn/wrapper/maven-wrapper.jar
+*.class
+*.log
+**/*.log
+hs_err_pid*
+.kotlin
+# RISK: pulse + gigzio-web run bin/run_server.sh as CMD; jobdiva-core documents
+#       bin/run_sync.sh; neuron-mcp COPYs bin/build-desktop-extension.sh
+bin
+
+# ---------- Python: bytecode, envs, caches ----------
+__pycache__
+**/__pycache__
+*.py[cod]
+**/*.py[cod]
+*.pyo
+.venv
+**/.venv
+venv
+**/venv
+env
+ENV
+.Python
+*.egg-info
+.eggs
+dist
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.tox
+.nox
+.ipynb_checkpoints
+.coverage
+.coverage.*
+htmlcov
+coverage.xml
+pip-wheel-metadata
+
+# ---------- Node ----------
+node_modules
+**/node_modules
+npm-debug.log
+yarn-error.log
+
+# ---------- Tests, docs, reports ----------
+# RISK (High): sense - production code imports app_server.tests.* (writeback/api.py:19,
+#   writeback/note_api.py:41); messaging (notification, keyword_search, common) - prod code
+#   imports from *.tests packages; neuron-mcp - runs npm test:unit + COPYs tests/;
+#   chatbot - cws image COPYs apps/cws/tests, app_server/tests is partly shipped;
+#   tools/migration_tools - COPY ./tests; ai-assist + arnie/exalate test-runner images
+# RISK: every Gradle service that runs `./gradlew clean build` in the image
+#       silently stops running its unit tests (src/test is removed)
+**/src/test
+**/test
+**/tests
+# RISK: pr-review-agent COPYs docs/
+docs
+*.md
+!README.md
+jacoco
+sonar-project.properties
+.scannerwork
+reports
+
+# ---------- Local data / artifacts ----------
+*.tar
+*.tar.gz
+*.zip
+# RISK: farsight/bootstrap_mysqldumps_ecr + sense/sense_mysql COPY init_sense.sql
+*.sql
+*.dump
+tmp
+temp
+# RISK (verify): sense, chatbot, webapp keep logs/readme.txt on purpose today
+logs
